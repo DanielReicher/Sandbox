@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <unistd.h>
 #include <sys/mman.h>
+#include <sys/prctl.h>
 
 // Function declarations
 int handle_seccomp(void);
@@ -35,6 +36,12 @@ int handle_seccomp(void)
     if (block_memory_syscalls(ctx) == -1)
         goto error;
 
+    
+    if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) == -1)
+    {
+        perror("PR_SET_NO_NEW_PRIVS");
+        goto error;
+    }
     // Load all rules into the kernel once.
     if (seccomp_load(ctx) < 0)
     {
@@ -145,6 +152,22 @@ int block_root_access_syscalls(scmp_filter_ctx ctx)
         return -1;
     }
 
+        // Block umount2.
+    if (seccomp_rule_add(ctx, SCMP_ACT_ERRNO(EPERM),
+        SCMP_SYS(umount2), 0) < 0)
+    {
+        fprintf(stderr, "Failed to block umount2\n");
+        return -1;
+    }
+
+    // Block pivot_root.
+    if (seccomp_rule_add(ctx, SCMP_ACT_ERRNO(EPERM),
+        SCMP_SYS(pivot_root), 0) < 0)
+    {
+        fprintf(stderr, "Failed to block pivot_root\n");
+        return -1;
+    }
+
     // Block chroot.
     if (seccomp_rule_add(ctx, SCMP_ACT_ERRNO(EPERM),
         SCMP_SYS(chroot), 0) < 0)
@@ -232,7 +255,7 @@ int block_memory_syscalls(scmp_filter_ctx ctx)
         SCMP_ACT_ERRNO(EPERM),
         SCMP_SYS(mprotect),
         1,
-        SCMP_CMP(2, SCMP_CMP_MASKED_EQ, PROT_EXEC, PROT_EXEC)) < 0)
+        SCMP_CMP(2, SCMP_CMP_MASKED_EQ, PROT_WRITE | PROT_EXEC, PROT_WRITE | PROT_EXEC)) < 0)
     {
         fprintf(stderr, "Failed to block executable mprotect\n");
         return -1;
@@ -243,7 +266,7 @@ int block_memory_syscalls(scmp_filter_ctx ctx)
         SCMP_ACT_ERRNO(EPERM),
         SCMP_SYS(pkey_mprotect),
         1,
-        SCMP_CMP(2, SCMP_CMP_MASKED_EQ, PROT_EXEC, PROT_EXEC)) < 0)
+        SCMP_CMP(2, SCMP_CMP_MASKED_EQ, PROT_WRITE | PROT_EXEC, PROT_WRITE | PROT_EXEC)) < 0)
     {
         fprintf(stderr, "Failed to block executable pkey_mprotect\n");
         return -1;
@@ -254,7 +277,7 @@ int block_memory_syscalls(scmp_filter_ctx ctx)
         SCMP_ACT_ERRNO(EPERM),
         SCMP_SYS(mmap),
         1,
-        SCMP_CMP(2, SCMP_CMP_MASKED_EQ, PROT_EXEC, PROT_EXEC)) < 0)
+        SCMP_CMP(2, SCMP_CMP_MASKED_EQ, PROT_WRITE | PROT_EXEC, PROT_WRITE | PROT_EXEC)) < 0)
     {
         fprintf(stderr, "Failed to block executable mmap\n");
         return -1;
