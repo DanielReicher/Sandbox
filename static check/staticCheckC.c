@@ -1,6 +1,23 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <elf.h>
+#include <sys/stat.h>
+
+#define MAX_FINDS 128
+
+//single finding entry.
+typedef struct 
+{
+    const char *category;
+    const char *description;
+} Finding;
+
+//list of all static analysis findings.
+typedef struct {
+    Finding items[MAX_FINDS];
+    int count;
+} FindingsList;
 
 //suspicious strings to look for in file.
 static const char *SUSPICIOUS_STRINGS[] = {
@@ -59,12 +76,30 @@ static const char *SUSPICIOUS_STRINGS[] = {
     // CAP_SETFCAP
     "setxattr",
     "lsetxattr",
-    "fsetxattr"
+    "fsetxattr",
+
+    // extra suspicious strings
+    "/bin/sh",
+    "/bin/bash",
+    "/etc/shadow",
+    "/etc/passwd",
+    "LD_PRELOAD"
 };
 
 //get size of suspicious strings.
 #define NUM_SUSPICIOUS (sizeof(SUSPICIOUS_STRINGS) / sizeof(SUSPICIOUS_STRINGS[0]))
 
+//add a finding to findings list.
+static void add_finding(FindingsList *finds, const char *category, const char *description)
+{
+    if (finds->count < MAX_FINDS) {
+        finds->items[finds->count].category = category;
+        finds->items[finds->count].description = description;
+    }
+    finds->count++;
+}
+
+//search for substring inside binary buffer.
 static int buffer_contains(const unsigned char *buf, size_t buf_len, const char *needle)
 {
     size_t needle_len = strlen(needle);
@@ -103,7 +138,8 @@ static unsigned char* read_entire_file(const char *filepath, size_t *out_size)
     }
     rewind(fp);
 
-    unsigned char *buffer = (unsigned char *)malloc((size_t)file_size);
+    size_t alloc_size = (file_size > 0) ? (size_t)file_size : 1;
+    unsigned char *buffer = (unsigned char *)malloc(alloc_size);
     if (!buffer) {
         fprintf(stderr, "Memory allocation failed\n");
         fclose(fp);
@@ -123,18 +159,11 @@ static unsigned char* read_entire_file(const char *filepath, size_t *out_size)
     return buffer;
 }
 
-static int check_suspicious_strings(const char* filePath) 
+//check suspicious strings in file.
+static int check_suspicious_strings(const unsigned char *file_data, size_t fileSize, FindingsList *finds) 
 {
-    size_t fileSize = 0;
     int foundCount = 0;
     size_t i = 0;
-
-    //open file.
-    unsigned char *file_data = read_entire_file(filePath, &fileSize);
-    if (!file_data) 
-    {
-        return 2;
-    }
 
     for (i = 0; i < NUM_SUSPICIOUS; i++) 
     {
@@ -142,12 +171,10 @@ static int check_suspicious_strings(const char* filePath)
         if (buffer_contains(file_data, fileSize, SUSPICIOUS_STRINGS[i])) 
         {
             printf("Found suspicious string: \"%s\"\n", SUSPICIOUS_STRINGS[i]);
+            add_finding(finds, "STRINGS", SUSPICIOUS_STRINGS[i]);
             foundCount++;
         }
     }
-
-    //free file.
-    free(file_data);
 
     if (foundCount > 0) 
     {
@@ -163,7 +190,9 @@ static int check_suspicious_strings(const char* filePath)
 
 int main(int argc, char* argv[]) 
 {
-    int flagStrings = 0;
+    size_t fileSize = 0;
+    FindingsList finds = {0};
+
     //get file path from main.
     if (argc != 2) {
         fprintf(stderr, "Usage: %s <file_path>\n", argv[0]);
@@ -171,8 +200,29 @@ int main(int argc, char* argv[])
         return 2;
     }
 
-    flagStrings = check_suspicious_strings(argv[1]);
-    if(flagStrings)
-        return 1;
+    //open file.
+    unsigned char *file_data = read_entire_file(argv[1], &fileSize);
+    if (!file_data) 
+    {
+        return 2;
+    }
+
+    //run static checks.
+    check_file_finds(argv[1], &finds);
+    check_elf_file(file_data, fileSize, &finds);
+    check_suspicious_strings(file_data, fileSize, &finds);
+
+    //free file.
+    free(file_data);
+
+    print_findings_report(&finds);
+
+    if (finds.count > 0) 
+    {
+        //1 - code is suspicious.
+        return 1; 
+    }
+
+    //0 - code is safe.
     return 0;
 }
