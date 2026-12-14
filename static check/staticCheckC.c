@@ -104,13 +104,17 @@ static void add_finding(FindingsList *finds, const char *category, const char *d
 //search for substring inside binary buffer.
 static int buffer_contains(const unsigned char *buf, size_t buf_len, const char *needle)
 {
-    size_t needle_len = strlen(needle);
-    if (needle_len == 0 || needle_len > buf_len) {
+    size_t needle_len = strlen(needle), i = 0;
+
+    if (needle_len == 0 || needle_len > buf_len) 
+    {
         return 0;
     }
 
-    for (size_t i = 0; i <= buf_len - needle_len; i++) {
-        if (memcmp(buf + i, needle, needle_len) == 0) {
+    for (i = 0; i <= buf_len - needle_len; i++) 
+    {
+        if (memcmp(buf + i, needle, needle_len) == 0) 
+        {
             return 1;
         }
     }
