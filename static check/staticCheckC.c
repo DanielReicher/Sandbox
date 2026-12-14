@@ -14,7 +14,8 @@ typedef struct
 } Finding;
 
 //list of all static analysis findings.
-typedef struct {
+typedef struct 
+{
     Finding items[MAX_FINDS];
     int count;
 } FindingsList;
