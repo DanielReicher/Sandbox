@@ -3,18 +3,72 @@
 #include <string.h>
 
 //suspicious strings to look for in file.
-static const char* SUSPICIOUS_STRINGS[] = {
-    "example_string_1",
-    "example_string_2",
-    "example_string_3"
+static const char *SUSPICIOUS_STRINGS[] = {
+    // CAP_SYS_ADMIN
+    "mount",
+    "umount",
+    "umount2",
+    "pivot_root",
+    "unshare",
+    "setns",
+    "swapon",
+    "swapoff",
+    "sethostname",
+    "setdomainname",
+    "bpf",
+    "quotactl",
+
+    // CAP_SYS_PTRACE
+    "ptrace",
+    "process_vm_readv",
+    "process_vm_writev",
+    "kcmp",
+
+    // CAP_NET_RAW (אין syscall ייחודי; רלוונטי לדגלים של socket)
+    "SOCK_RAW",
+    "SOCK_PACKET",
+
+    // CAP_SYS_MODULE
+    "init_module",
+    "finit_module",
+    "delete_module",
+
+    // CAP_SYS_BOOT
+    "reboot",
+    "kexec_load",
+    "kexec_file_load",
+
+    // CAP_MKNOD
+    "mknod",
+    "mknodat",
+
+    // CAP_SETUID
+    "setuid",
+    "seteuid",
+    "setreuid",
+    "setresuid",
+    "setfsuid",
+
+    // CAP_SETGID
+    "setgid",
+    "setegid",
+    "setregid",
+    "setresgid",
+    "setfsgid",
+
+    // CAP_SETFCAP
+    "setxattr",
+    "lsetxattr",
+    "fsetxattr"
 };
 
 //get size of suspicious strings.
 #define NUM_SUSPICIOUS (sizeof(SUSPICIOUS_STRINGS) / sizeof(SUSPICIOUS_STRINGS[0]))
 
 
-// קריאת כל הקובץ לזיכרון
-static unsigned char *read_entire_file(const char *filepath, size_t *out_size) {
+//read file to memmory.
+static unsigned char *read_entire_file(const char *filepath, size_t *out_size) 
+{
     FILE *fp = fopen(filepath, "rb");
     if (!fp) {
         perror("Failed to open file");
