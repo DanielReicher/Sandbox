@@ -61,6 +61,9 @@ cp ./testCapabilities.sh "$SANDBOX_DIR/"
 
 chmod +x "$SANDBOX_DIR/testCapabilities.sh"
 
+cp ../staticCheck/staticCheckC "$SANDBOX_DIR/"
+chmod +x "$SANDBOX_DIR/staticCheckC"
+
 # create directories for Seccomp shared libraries
 mkdir -p "$SANDBOX_DIR/usr/lib/x86_64-linux-gnu"
 mkdir -p "$SANDBOX_DIR/lib64"
@@ -210,6 +213,22 @@ unshare --mount --pid --uts --net --user --map-root-user --ipc --fork --mount-pr
 
         # Test seccomp
         ./capabilities ./seccomps /testSeccomps
+
+        echo "Starting static analysis..."
+
+        if ./capabilities ./seccomps ./staticCheckC "/$FILENAME"; then
+            echo "Static analysis passed. Proceeding to sandbox execution."
+        else
+            analysis_status=$?
+
+            if [ "$analysis_status" -eq 1 ]; then
+                echo "Suspicious file detected. Execution blocked."
+            else
+                echo "Static analysis failed with error code: $analysis_status"
+            fi
+
+            exit 1
+        fi
 
         # Run the target file
         ./capabilities ./seccomps /bin/sh "/$FILENAME"
