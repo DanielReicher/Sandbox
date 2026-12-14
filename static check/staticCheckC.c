@@ -124,20 +124,26 @@ static int buffer_contains(const unsigned char *buf, size_t buf_len, const char 
 //read file to memmory.
 static unsigned char* read_entire_file(const char *filepath, size_t *out_size) 
 {
+    //open file.
     FILE *fp = fopen(filepath, "rb");
-    if (!fp) {
+    
+    //check for error.
+    if (!fp) 
+    {
         perror("Failed to open file");
         return NULL;
     }
 
-    if (fseek(fp, 0, SEEK_END) != 0) {
+    if (fseek(fp, 0, SEEK_END) != 0) 
+    {
         perror("fseek failed");
         fclose(fp);
         return NULL;
     }
 
     long file_size = ftell(fp);
-    if (file_size < 0) {
+    if (file_size < 0) 
+    {
         perror("ftell failed");
         fclose(fp);
         return NULL;
@@ -152,6 +158,7 @@ static unsigned char* read_entire_file(const char *filepath, size_t *out_size)
         return NULL;
     }
 
+    //read file.
     size_t bytes_read = fread(buffer, 1, (size_t)file_size, fp);
     fclose(fp);
 
@@ -193,6 +200,88 @@ static int check_suspicious_strings(const unsigned char *file_data, size_t fileS
     printf("No suspicious strings found.\n");
     return 0;
 }
+
+
+//check ELF headers, segments and sections.
+static void check_elf_file(const unsigned char *file_data, size_t fileSize, FindingsList *finds)
+{
+    if (fileSize < sizeof(Elf64_Ehdr)) {
+        add_finding(finds, "ELF", "File is smaller than ELF64 header");
+        return;
+    }
+
+    const Elf64_Ehdr *ehdr = (const Elf64_Ehdr *)file_data;
+
+    //check ELF magic bytes.
+    if (memcmp(ehdr->e_ident, ELFMAG, SELFMAG) != 0) {
+        add_finding(finds, "ELF", "Not a valid ELF binary (invalid magic bytes)");
+        return;
+    }
+
+    //check 64-bit class and x86_64 architecture.
+    if (ehdr->e_ident[EI_CLASS] != ELFCLASS64) {
+        add_finding(finds, "ELF", "Binary is not 64-bit (ELFCLASS64)");
+        return;
+    }
+
+    if (ehdr->e_machine != EM_X86_64) {
+        add_finding(finds, "ELF", "Unexpected CPU architecture (not x86_64)");
+    }
+
+    //check if section headers were stripped.
+    if (ehdr->e_shoff == 0 || ehdr->e_shnum == 0) {
+        add_finding(finds, "ELF", "Section headers are stripped (e_shnum == 0)");
+    }
+
+    //check program headers for executable stack or RWX segments.
+    if (ehdr->e_phoff > 0 && ehdr->e_phentsize == sizeof(Elf64_Phdr) &&
+        (size_t)ehdr->e_phoff <= fileSize &&
+        (size_t)ehdr->e_phnum <= (fileSize - (size_t)ehdr->e_phoff) / sizeof(Elf64_Phdr)) 
+    {
+        const Elf64_Phdr *phdr = (const Elf64_Phdr *)(file_data + ehdr->e_phoff);
+
+        for (Elf64_Half i = 0; i < ehdr->e_phnum; i++) {
+            if (phdr[i].p_type == PT_GNU_STACK && (phdr[i].p_flags & PF_X)) {
+                add_finding(finds, "ELF", "Executable stack detected (PT_GNU_STACK has PF_X)");
+            }
+
+            if (phdr[i].p_type == PT_LOAD &&
+                (phdr[i].p_flags & PF_W) && (phdr[i].p_flags & PF_X)) {
+                add_finding(finds, "ELF", "RWX segment detected (PT_LOAD is writable and executable)");
+            }
+        }
+    }
+
+    //check section names for UPX packer signatures.
+    if (ehdr->e_shoff > 0 && ehdr->e_shentsize == sizeof(Elf64_Shdr) &&
+        (size_t)ehdr->e_shoff <= fileSize &&
+        (size_t)ehdr->e_shnum <= (fileSize - (size_t)ehdr->e_shoff) / sizeof(Elf64_Shdr) &&
+        ehdr->e_shstrndx < ehdr->e_shnum) 
+    {
+        const Elf64_Shdr *shdr = (const Elf64_Shdr *)(file_data + ehdr->e_shoff);
+        const Elf64_Shdr *shstr = &shdr[ehdr->e_shstrndx];
+
+        if ((size_t)shstr->sh_offset <= fileSize &&
+            (size_t)shstr->sh_size <= fileSize - (size_t)shstr->sh_offset) 
+        {
+            const char *strtab = (const char *)(file_data + shstr->sh_offset);
+
+            for (Elf64_Half i = 0; i < ehdr->e_shnum; i++) {
+                size_t name_off = shdr[i].sh_name;
+                if (name_off < shstr->sh_size &&
+                    memchr(strtab + name_off, '\0', shstr->sh_size - name_off) != NULL) 
+                {
+                    const char *sec_name = strtab + name_off;
+                    if (strstr(sec_name, "UPX") != NULL || strstr(sec_name, "upx") != NULL) {
+                        add_finding(finds, "ELF", "Packed binary section detected (UPX)");
+                        break;
+                    }
+                }
+            }
+        }
+    }
+}
+
 
 int main(int argc, char* argv[]) 
 {
