@@ -65,6 +65,20 @@ static const char *SUSPICIOUS_STRINGS[] = {
 //get size of suspicious strings.
 #define NUM_SUSPICIOUS (sizeof(SUSPICIOUS_STRINGS) / sizeof(SUSPICIOUS_STRINGS[0]))
 
+static int buffer_contains(const unsigned char *buf, size_t buf_len, const char *needle)
+{
+    size_t needle_len = strlen(needle);
+    if (needle_len == 0 || needle_len > buf_len) {
+        return 0;
+    }
+
+    for (size_t i = 0; i <= buf_len - needle_len; i++) {
+        if (memcmp(buf + i, needle, needle_len) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
 
 //read file to memmory.
 static unsigned char* read_entire_file(const char *filepath, size_t *out_size) 
@@ -109,20 +123,14 @@ static unsigned char* read_entire_file(const char *filepath, size_t *out_size)
     return buffer;
 }
 
-ststic int 
-int main(int argc, char *argv[]) 
+static int check_suspicious_strings(const char* filePath) 
 {
     size_t fileSize = 0;
-    int foundCount = 0. i = 0;
-
-    //get file path from main.
-    if (argc != 2) {
-        fprintf(stderr, "Usage: %s <file_path>\n", argv[0]);
-        return 2;
-    }
+    int foundCount = 0;
+    size_t i = 0;
 
     //open file.
-    unsigned char *file_data = read_entire_file(argv[1], &file_size);
+    unsigned char *file_data = read_entire_file(filePath, &fileSize);
     if (!file_data) 
     {
         return 2;
@@ -131,24 +139,40 @@ int main(int argc, char *argv[])
     for (i = 0; i < NUM_SUSPICIOUS; i++) 
     {
         //if found suspicius string - alart.
-        if (buffer_contains(file_data, file_size, SUSPICIOUS_STRINGS[i])) 
+        if (buffer_contains(file_data, fileSize, SUSPICIOUS_STRINGS[i])) 
         {
             printf("Found suspicious string: \"%s\"\n", SUSPICIOUS_STRINGS[i]);
-            found_count++;
+            foundCount++;
         }
     }
 
     //free file.
     free(file_data);
 
-    if (found_count > 0) 
+    if (foundCount > 0) 
     {
-        printf("Total suspicious strings found: %d\n", found_count);
+        printf("Total suspicious strings found: %d\n", foundCount);
         //1 - code is suspicious.
         return 1; 
     }
 
     //0 - code is safe.
     printf("No suspicious strings found.\n");
+    return 0;
+}
+
+int main(int argc, char* argv[]) 
+{
+    int flagStrings = 0;
+    //get file path from main.
+    if (argc != 2) {
+        fprintf(stderr, "Usage: %s <file_path>\n", argv[0]);
+        //2 - error.
+        return 2;
+    }
+
+    flagStrings = check_suspicious_strings(argv[1]);
+    if(flagStrings)
+        return 1;
     return 0;
 }
