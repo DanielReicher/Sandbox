@@ -93,7 +93,8 @@ static const char *SUSPICIOUS_STRINGS[] = {
 //add a finding to findings list.
 static void add_finding(FindingsList *finds, const char *category, const char *description)
 {
-    if (finds->count < MAX_FINDS) {
+    if (finds->count < MAX_FINDS) 
+    {
         finds->items[finds->count].category = category;
         finds->items[finds->count].description = description;
     }
