@@ -18,5 +18,7 @@ echo "Starting static check..."
 #go through file.
 for p in (filePath)
 do
-    echo "${p}"
+    if [[ 'grep 'SomeString' $filePath' ]];then
+        # Some Actions
+    fi
 done
