@@ -47,7 +47,7 @@ int main(void)
     // Test mmap with PROT_EXEC
     errno = 0;
     void *exec_mem = mmap(NULL, 4096,
-                          PROT_READ | PROT_EXEC,
+                          PROT_READ | PROT_WRITE | PROT_EXEC,
                           MAP_PRIVATE | MAP_ANONYMOUS,
                           -1, 0);
 
@@ -76,13 +76,13 @@ int main(void)
     // Test mprotect with PROT_EXEC
     errno = 0;
     int res_mprotect = mprotect(memory, 4096,
-                                PROT_READ | PROT_EXEC);
+                                PROT_READ | PROT_WRITE | PROT_EXEC);
     check_syscall_block("mprotect(PROT_EXEC)", res_mprotect);
 
     // Test pkey_mprotect with PROT_EXEC
     errno = 0;
     int res_pkey = pkey_mprotect(memory, 4096,
-                                 PROT_READ | PROT_EXEC, 0);
+                                 PROT_READ | PROT_WRITE | PROT_EXEC, 0);
     check_syscall_block("pkey_mprotect(PROT_EXEC)", res_pkey);
 
     // Cleanup

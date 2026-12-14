@@ -64,6 +64,7 @@ chmod +x "$SANDBOX_DIR/testCapabilities.sh"
 # create directories for Seccomp shared libraries
 mkdir -p "$SANDBOX_DIR/usr/lib/x86_64-linux-gnu"
 mkdir -p "$SANDBOX_DIR/lib64"
+mkdir -p "$SANDBOX_DIR/proc"
 
 #copy Seccomp and C runtime libraries into the sandbox
 cp -L /usr/lib/x86_64-linux-gnu/libseccomp.so.2 \
@@ -117,6 +118,7 @@ echo "Entering new namespaces..."
 
 #--mape-root-user - map UID 0 (root) inside the namespace to UID 1000 on the host system
 
+ln -sf busybox "$SANDBOX_DIR/bin/mount"
 
 unshare --mount --pid --uts --net --user --map-root-user --ipc --fork --mount-proc \
     env BASE="$BASE" FILENAME="$FILENAME" PIVOT_ROOT="$PIVOT_ROOT" \
@@ -161,10 +163,10 @@ unshare --mount --pid --uts --net --user --map-root-user --ipc --fork --mount-pr
         ip link set lo up
 
         #move sandbox folder into the isolated file system.
-        mount --bind "$BASE/sandbox" "$BASE/sandbox"
+        /bin/busybox mount --bind "$BASE/sandbox" "$BASE/sandbox"
 
         #prevent mount from "hurting" the host
-        mount --make-private "$BASE/sandbox"
+        /bin/busybox mount --make-private "$BASE/sandbox"
 
 
         #move into sandbox directory.
@@ -183,6 +185,7 @@ unshare --mount --pid --uts --net --user --map-root-user --ipc --fork --mount-pr
 
         #remove access to the old root filesystem
         umount -l /old_root
+        mount -t proc proc /proc
 
         #update path for commands.
         export PATH=/bin
