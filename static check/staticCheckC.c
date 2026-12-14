@@ -282,6 +282,42 @@ static void check_elf_file(const unsigned char *file_data, size_t fileSize, Find
     }
 }
 
+//check file metadata and permissions on disk.
+static void check_file_finds(const char *filePath, FindingsList *finds)
+{
+    struct stat st;
+    if (stat(filePath, &st) != 0) {
+        perror("stat failed");
+        return;
+    }
+
+    if (!S_ISREG(st.st_mode)) {
+        add_finding(finds, "FILE", "Target is not a regular file");
+    }
+
+    if (st.st_mode & S_ISUID) {
+        add_finding(finds, "FILE", "SUID bit is set (executes with owner privileges)");
+    }
+
+    if (st.st_mode & S_ISGID) {
+        add_finding(finds, "FILE", "SGID bit is set (executes with group privileges)");
+    }
+}
+
+//print summary report of all findings.
+static void print_findings_report(const FindingsList *finds)
+{
+    if (finds->count == 0) {
+        printf("No suspicious findings detected.\n");
+        return;
+    }
+
+    printf("\n=== Static Analysis Report (%d findings) ===\n", finds->count);
+    int limit = (finds->count < MAX_FINDS) ? finds->count : MAX_FINDS;
+    for (int i = 0; i < limit; i++) {
+        printf("[%s] %s\n", finds->items[i].category, finds->items[i].description);
+    }
+}
 
 int main(int argc, char* argv[]) 
 {
