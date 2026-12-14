@@ -24,7 +24,7 @@ static const char *SUSPICIOUS_STRINGS[] = {
     "process_vm_writev",
     "kcmp",
 
-    // CAP_NET_RAW (אין syscall ייחודי; רלוונטי לדגלים של socket)
+    // CAP_NET_RAW
     "SOCK_RAW",
     "SOCK_PACKET",
 
@@ -67,7 +67,7 @@ static const char *SUSPICIOUS_STRINGS[] = {
 
 
 //read file to memmory.
-static unsigned char *read_entire_file(const char *filepath, size_t *out_size) 
+static unsigned char* read_entire_file(const char *filepath, size_t *out_size) 
 {
     FILE *fp = fopen(filepath, "rb");
     if (!fp) {
@@ -109,33 +109,46 @@ static unsigned char *read_entire_file(const char *filepath, size_t *out_size)
     return buffer;
 }
 
-int main(int argc, char *argv[]) {
+ststic int 
+int main(int argc, char *argv[]) 
+{
+    size_t fileSize = 0;
+    int foundCount = 0. i = 0;
+
+    //get file path from main.
     if (argc != 2) {
         fprintf(stderr, "Usage: %s <file_path>\n", argv[0]);
         return 2;
     }
 
-    size_t file_size = 0;
+    //open file.
     unsigned char *file_data = read_entire_file(argv[1], &file_size);
-    if (!file_data) {
+    if (!file_data) 
+    {
         return 2;
     }
 
-    int found_count = 0;
-    for (size_t i = 0; i < NUM_SUSPICIOUS; i++) {
-        if (buffer_contains(file_data, file_size, SUSPICIOUS_STRINGS[i])) {
-            printf("[ALERT] Found suspicious string: \"%s\"\n", SUSPICIOUS_STRINGS[i]);
+    for (i = 0; i < NUM_SUSPICIOUS; i++) 
+    {
+        //if found suspicius string - alart.
+        if (buffer_contains(file_data, file_size, SUSPICIOUS_STRINGS[i])) 
+        {
+            printf("Found suspicious string: \"%s\"\n", SUSPICIOUS_STRINGS[i]);
             found_count++;
         }
     }
 
+    //free file.
     free(file_data);
 
-    if (found_count > 0) {
+    if (found_count > 0) 
+    {
         printf("Total suspicious strings found: %d\n", found_count);
-        return 1; // קוד יציאה שמסמן שהקובץ חשוד
+        //1 - code is suspicious.
+        return 1; 
     }
 
+    //0 - code is safe.
     printf("No suspicious strings found.\n");
-    return 0; // הקובץ נקי
+    return 0;
 }
