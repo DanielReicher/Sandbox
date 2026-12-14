@@ -11,11 +11,31 @@ int drop_capability(cap_t cap, cap_value_t capability, const char *name)
 {
     cap_flag_value_t value;
 
+    if (prctl(PR_CAPBSET_DROP, capability, 0, 0, 0) == -1)
+    {
+        perror("PR_CAPBSET_DROP");
+        return -1;
+    }
+
     cap_flag_t flags[] = {
         CAP_EFFECTIVE,  // Capabilities that are currently active and can be used by the process
         CAP_PERMITTED,   // Capabilities that the process is allowed to enable
         CAP_INHERITABLE // Capabilities that can be inherited across exec under the appropriate conditions
     };
+
+    int bounding = prctl(PR_CAPBSET_READ, capability, 0, 0, 0);
+
+    if (bounding == -1)
+    {
+        perror("PR_CAPBSET_READ");
+        return -1;
+    }
+
+    if (bounding == 1)
+    {
+        fprintf(stderr, "%s still exists in Bounding Set\n", name);
+        return -1;
+    }
 
     for (int i = 0; i < 3; i++)
     {
@@ -31,24 +51,34 @@ int drop_capability(cap_t cap, cap_value_t capability, const char *name)
         perror("cap_set_proc");
         return -1;
     }
+    cap_t current = cap_get_proc();
+
+    if (current == NULL)
+    {
+        perror("cap_get_proc");
+        return -1;
+    }
 
     //verify that the capability was removed.
     for (int i = 0; i < 3; i++)
     {
-        if (cap_get_flag(cap, capability, flags[i], &value) == -1)
+        if (cap_get_flag(current, capability, flags[i], &value) == -1)
         {
             perror("cap_get_flag");
+            cap_free(current);
             return -1;
         }
 
         if (value == CAP_SET)
         {
             fprintf(stderr, "%s was not removed successfully\n", name);
+            cap_free(current);
             return -1;
         }
     }
 
     printf("%s removed successfully\n", name);
+    cap_free(current);
     return 0;
 }
 
@@ -101,6 +131,12 @@ int main(int argc, char *argv[])
         goto error;
 
     cap_free(cap);
+
+    if (prctl(PR_CAP_AMBIENT, PR_CAP_AMBIENT_CLEAR_ALL, 0, 0, 0) == -1)
+    {
+        perror("PR_CAP_AMBIENT_CLEAR_ALL");
+        return 1;
+    }
 
     //execute the program supplied as an argument.
     execvp(argv[1], &argv[1]);
