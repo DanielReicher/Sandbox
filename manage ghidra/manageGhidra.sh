@@ -1,6 +1,7 @@
 #!/bin/bash
 
-sudo apt -y update
+if [ ! -d "$HOME/ghidra" ]; then
+	sudo apt -y update
 
 #move to downloads.
 cd ~/Downloads
@@ -59,3 +60,5 @@ echo "Alias created:"
 echo "run_ghidra"
 echo "To run Ghidra as user $b, use the 'run_ghidra' alias."
 exec bash
+fi
+
