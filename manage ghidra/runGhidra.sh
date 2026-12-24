@@ -65,63 +65,32 @@ if [ ! -f "$TARGET_FILE" ]; then
 fi
 
 
-#script in java that tells ghidra to decompile all functions in file and save output.
+#start new - delete tmp work dir, open a new work dir.
 rm -rf "$WORK_DIR"
 mkdir -p "$WORK_DIR/project" "$SCRIPT_DIR"
 
-cat << 'EOF' > "$SCRIPT_DIR/ExportDecomp.java"
-import ghidra.app.script.GhidraScript;
-import ghidra.app.decompiler.DecompInterface;
-import ghidra.app.decompiler.DecompileResults;
-import ghidra.program.model.listing.Function;
-import ghidra.program.model.listing.FunctionIterator;
-import java.io.FileWriter;
-import java.io.PrintWriter;
+cat << 'EOF' > "$SCRIPT_DIR/exportDecomp.py"
+from ghidra.app.decompiler import DecompInterface
 
-public class ExportDecomp extends GhidraScript {
-    @Override
-    public void run() throws Exception {
-        String outPath = getScriptArgs()[0];
-        DecompInterface decomp = new DecompInterface();
-        decomp.openProgram(currentProgram);
+out_path = getScriptArgs()[0]
+decomp = DecompInterface()
+decomp.openProgram(currentProgram)
 
-        try (PrintWriter writer = new PrintWriter(new FileWriter(outPath))) {
-            FunctionIterator funcs = currentProgram.getFunctionManager().getFunctions(true);
-            while (funcs.hasNext() && !monitor.isCancelled()) {
-                Function func = funcs.next();
-                DecompileResults res = decomp.decompileFunction(func, 30, monitor);
-                if (res.decompileCompleted()) {
-                    writer.println("// --- Function: " + func.getName() + " ---");
-                    writer.println(res.getDecompiledFunction().getC());
-                    writer.println();
-                }
-            }
-        }
-        decomp.dispose();
-    }
-}
+with open(out_path, "w") as f:
+    for func in currentProgram.getFunctionManager().getFunctions(True):
+        result = decomp.decompileFunction(func, 30, monitor)
+        if result.decompileCompleted():
+            f.write("// --- Function: " + func.getName() + " ---\n")
+            f.write(result.getDecompiledFunction().getC() + "\n\n")
+
+decomp.dispose()
 EOF
 
-# שלב 7: הרצת Ghidra במצב Headless על הקובץ שהמשתמש הזין.
-# -import מייבא ומנתח את הקובץ.
-# -scriptPath מצביע על התיקייה שבה שמנו את ExportDecomp.java.
-# -postScript מריץ את הסקריפט ומעביר לו את נתיב קובץ הפלט.
-# -deleteProject מוחק את הפרויקט הזמני בסיום כדי לא לתפוס מקום בדיסק.
-echo "Analyzing '$TARGET_FILE'... (this may take a moment)"
+#run ghidra - by running analyzeHeadless openning ghidra/
+echo "Analyzing '$TARGET_FILE'..."
 "$ANALYZE_HEADLESS" "$WORK_DIR/project" "TempProject" \
     -import "$TARGET_FILE" \
     -scriptPath "$SCRIPT_DIR" \
-    -postScript ExportDecomp.java "$OUTPUT_FILE" \
+    -postScript exportDecomp.py "$OUTPUT_FILE" \
     -deleteProject \
     > /dev/null 2>&1
-
-# שלב 8: הצגת הפלט למשתמש.
-if [ -f "$OUTPUT_FILE" ]; then
-    echo "=========================================="
-    echo "Decompiled output saved to: $OUTPUT_FILE"
-    echo "=========================================="
-    cat "$OUTPUT_FILE"
-else
-    echo "Error: Analysis failed or no output was generated."
-    exit 1
-fi
