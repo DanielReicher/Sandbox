@@ -65,26 +65,9 @@ if [ ! -f "$TARGET_FILE" ]; then
 fi
 
 
-#start new - delete tmp work dir, open a new work dir.
+#start new for each decompilation- delete tmp work dir, open a new work dir.
 rm -rf "$WORK_DIR"
 mkdir -p "$WORK_DIR/project" "$SCRIPT_DIR"
-
-cat << 'EOF' > "$SCRIPT_DIR/exportDecomp.py"
-from ghidra.app.decompiler import DecompInterface
-
-out_path = getScriptArgs()[0]
-decomp = DecompInterface()
-decomp.openProgram(currentProgram)
-
-with open(out_path, "w") as f:
-    for func in currentProgram.getFunctionManager().getFunctions(True):
-        result = decomp.decompileFunction(func, 30, monitor)
-        if result.decompileCompleted():
-            f.write("// --- Function: " + func.getName() + " ---\n")
-            f.write(result.getDecompiledFunction().getC() + "\n\n")
-
-decomp.dispose()
-EOF
 
 #run ghidra - by running analyzeHeadless openning ghidra/
 echo "Analyzing '$TARGET_FILE'..."
