@@ -69,11 +69,23 @@ fi
 rm -rf "$WORK_DIR"
 mkdir -p "$WORK_DIR/project" "$SCRIPT_DIR"
 
-#run ghidra - by running analyzeHeadless openning ghidra/
+#run ghidra - by running analyzeHeadless openning ghidra/ (/ - don't run command yet, thre is more.)
 echo "Analyzing '$TARGET_FILE'..."
+
+#running ghidra: create tmp project in path - name it TempProject.
 "$ANALYZE_HEADLESS" "$WORK_DIR/project" "TempProject" \
-    -import "$TARGET_FILE" \
-    -scriptPath "$SCRIPT_DIR" \
+
+    #first - find funcs, addressses and etc in binary file
+    #decompile file to assembly
+    #run python script - translate file from assembly to C, amd write output to file.
+    #delete tmp project.
+    
+    -import "$TARGET_FILE" \  #find functions, addresses etc.
+    #tells ghidra where to find the python script.
+    -scriptPath "$SCRIPT_DIR" \ 
+    #after finshing the decompilation of binary file - run script, with output_file as argument.
     -postScript exportDecomp.py "$OUTPUT_FILE" \
+    #after finishing - deletes tmp ghidra project.
     -deleteProject \
+    #delete all log messages that ghidra makes from terminal.
     > /dev/null 2>&1
